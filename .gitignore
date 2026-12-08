@@ -1,0 +1,4 @@
+actions-runner/
+dist/
+build/
+*.exe
