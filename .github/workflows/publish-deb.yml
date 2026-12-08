@@ -40,9 +40,7 @@ jobs:
         env:
           NEXUS_HOST: ${{ secrets.NEXUS_HOST }}
         run: |
-          docker run --rm -e NEXUS_HOST="%NEXUS_HOST%" ubuntu:22.04 bash -c "apt-get update -y && apt-get install -y --no-install-recommends ca-certificates curl && echo 'deb [trusted=yes] http://'$NEXUS_HOST':8081/repository/syspulse/ stable main' > /etc/apt/sources.list.d/syspulse.list && apt-get update && apt-get install -y syspulse && dpkg -s syspulse | grep -E '^(Package|Version|Architecture)' && syspulse --version && syspulse"
-
-      - name: Save .deb as artifact
+          docker run --rm --add-host=host.docker.internal:host-gateway -e NEXUS_HOST="%NEXUS_HOST%" ubuntu:22.04 bash -c "apt-get update -y && apt-get install -y --no-install-recommends ca-certificates curl && echo 'deb [trusted=yes] http://host.docker.internal:8081/repository/syspulse/ stable main' > /etc/apt/sources.list.d/syspulse.list && apt-get update && apt-get install -y syspulse && dpkg -s syspulse | grep -E '^(Package|Version|Architecture)' && syspulse --version && syspulse"
         if: always()
         uses: actions/upload-artifact@v4
         with:
