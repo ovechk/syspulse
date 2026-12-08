@@ -30,9 +30,10 @@ jobs:
           NEXUS_USER: ${{ secrets.NEXUS_USER }}
           NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
         run: |
-          set URL=http://%NEXUS_HOST%:8081/repository/syspulse/deb/binary/stable/main/syspulse/binary/amd64/syspulse_1.2.0_amd64.deb
-          curl.exe --fail --silent --show-error --user "%NEXUS_USER%:%NEXUS_PASSWORD%" -H "Content-Type: application/vnd.debian.binary-package" --upload-file dist\syspulse_1.2.0_amd64.deb %URL%
-          echo deployed successfully
+          set URL=http://%NEXUS_HOST%:8081/repository/syspulse/
+          echo Uploading to %URL%
+          curl.exe --fail --show-error --user "%NEXUS_USER%:%NEXUS_PASSWORD%" -H "Content-Type: multipart/form-data" --data-binary "@dist\syspulse_1.2.0_amd64.deb" "%URL%"
+          echo deployed successfullyy
 
       - name: Verify install via apt in Ubuntu container
         shell: cmd
