@@ -28,12 +28,12 @@ jobs:
           NEXUS_USER: ${{ secrets.NEXUS_USER }}
           NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
         run: |
-          for %%f in (dist\*.deb) do set DEB=%%f
-          for %%f in ("%DEB%") do set DEB_NAME=%%~nxf
+          set DEB_NAME=syspulse_1.2.0_amd64.deb
+          set DEB=dist\%DEB_NAME%
           set URL=http://%NEXUS_HOST%:8081/repository/syspulse/deb/binary/stable/main/syspulse/binary/amd64/%DEB_NAME%
           echo Uploading %DEB_NAME% to %URL%
           curl.exe --fail --silent --show-error --user "%NEXUS_USER%:%NEXUS_PASSWORD%" -H "Content-Type: application/vnd.debian.binary-package" --upload-file "%DEB%" "%URL%"
-          echo ✓ deployed %DEB_NAME%
+          echo deployed successfully
 
       - name: Verify install via apt in Ubuntu container
         shell: cmd
