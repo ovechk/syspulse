@@ -22,51 +22,25 @@ jobs:
 
           
       - name: Upload .deb to Nexus (APT deploy)
-        shell: bash
+        shell: cmd
         env:
           NEXUS_HOST: ${{ secrets.NEXUS_HOST }}
           NEXUS_USER: ${{ secrets.NEXUS_USER }}
           NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
         run: |
-          set -euo pipefail
-          DEB=$(ls dist/*.deb | head -n 1)
-          DEB_NAME=$(basename "$DEB")
-          
-          URL="http://${NEXUS_HOST}:8081/repository/syspulse/deb/binary/${APT_DIST}/${APT_COMPONENT}/syspulse/binary/amd64/${DEB_NAME}"
-          echo "Uploading $DEB_NAME to $URL"
-          
-          curl --fail --silent --show-error \
-            --user "${NEXUS_USER}:${NEXUS_PASSWORD}" \
-            -H "Content-Type: application/vnd.debian.binary-package" \
-            --upload-file "$DEB" \
-            "$URL"
-          echo "✓ deployed $DEB_NAME"
+          for %%f in (dist\*.deb) do set DEB=%%f
+          for %%f in ("%DEB%") do set DEB_NAME=%%~nxf
+          set URL=http://%NEXUS_HOST%:8081/repository/syspulse/deb/binary/stable/main/syspulse/binary/amd64/%DEB_NAME%
+          echo Uploading %DEB_NAME% to %URL%
+          curl.exe --fail --silent --show-error --user "%NEXUS_USER%:%NEXUS_PASSWORD%" -H "Content-Type: application/vnd.debian.binary-package" --upload-file "%DEB%" "%URL%"
+          echo ✓ deployed %DEB_NAME%
 
       - name: Verify install via apt in Ubuntu container
-        shell: bash
+        shell: cmd
         env:
           NEXUS_HOST: ${{ secrets.NEXUS_HOST }}
-          APT_DIST: ${{ env.APT_DIST }}
-          APT_COMPONENT: ${{ env.APT_COMPONENT }}
         run: |
-          set -euo pipefail
-          docker run --rm \
-            -e NEXUS_HOST="$NEXUS_HOST" \
-            -e APT_DIST="$APT_DIST" \
-            -e APT_COMPONENT="$APT_COMPONENT" \
-            ubuntu:22.04 bash -c '
-              set -euo pipefail
-              apt-get update -y
-              apt-get install -y --no-install-recommends ca-certificates curl
-              echo "deb [trusted=yes] http://${NEXUS_HOST}:8081/repository/syspulse/ ${APT_DIST} ${APT_COMPONENT}" \
-                > /etc/apt/sources.list.d/syspulse.list
-              apt-get update
-              apt-get install -y syspulse
-              dpkg -s syspulse | grep -E "^(Package|Version|Architecture)"
-              syspulse --version
-              syspulse
-            '
-          echo "✓ verification passed"
+          docker run --rm -e NEXUS_HOST="%NEXUS_HOST%" ubuntu:22.04 bash -c "apt-get update -y && apt-get install -y --no-install-recommends ca-certificates curl && echo 'deb [trusted=yes] http://'$NEXUS_HOST':8081/repository/syspulse/ stable main' > /etc/apt/sources.list.d/syspulse.list && apt-get update && apt-get install -y syspulse && dpkg -s syspulse | grep -E '^(Package|Version|Architecture)' && syspulse --version && syspulse"
 
       - name: Save .deb as artifact
         if: always()
