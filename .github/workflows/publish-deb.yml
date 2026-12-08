@@ -26,24 +26,20 @@ jobs:
 
       # 2. ПУБЛИКАЦИЯ В NEXUS (Секреты скрыты, REST deploy)
       - name: Upload .deb to Nexus (APT deploy)
-        shell: pwsh
+        shell: cmd
         env:
           NEXUS_HOST: ${{ secrets.NEXUS_HOST }}
           NEXUS_USER: ${{ secrets.NEXUS_USER }}
           NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
         run: |
-          $debFile = Get-ChildItem -Path dist\*.deb | Select-Object -First 1
-          if (-not $debFile) {
-              Write-Error "No .deb file found in dist folder!"
-              exit 1
-          }
-          $debName = $debFile.Name
-          $debPath = $debFile.FullName
-          $url = "http://$env:NEXUS_HOST`:8081/repository/syspulse/"
-          
-          Write-Host "Uploading $debName to $url"
-          curl.exe --fail --silent --show-error --user "$env:NEXUS_USER`:$env:NEXUS_PASSWORD" -H "Content-Type: multipart/form-data" --data-binary "@$debPath" $url
-          Write-Host "deployed successfully"
+          setlocal enabledelayedexpansion
+          for %%f in (dist\*.deb) do (
+              set "DEB_PATH=%%~ff"
+              set "DEB_NAME=%%~nxf"
+              echo Uploading !DEB_NAME! to http://%NEXUS_HOST%:8081/repository/syspulse/
+              curl.exe --fail --silent --show-error --user "%NEXUS_USER%:%NEXUS_PASSWORD%" -H "Content-Type: multipart/form-data" --data-binary "@!DEB_PATH!" "http://%NEXUS_HOST%:8081/repository/syspulse/"
+          )
+          echo deployed successfully
 
       # 3. ВЕРИФИКАЦИЯ (Чистый контейнер Ubuntu, apt install)
       - name: Verify install via apt in Ubuntu container
