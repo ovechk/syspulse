@@ -16,13 +16,15 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      # 1. СБОРКА И УПАКОВКА (Автоматическое извлечение версии)
       - name: Build & Package .deb inside Docker
         shell: cmd
         run: |
           mkdir dist
-          docker run --rm -v "%cd%:/app" -w /app golang:1.21 bash -c "apt-get update && apt-get install -y dpkg && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o /app/dist/syspulse . && mkdir -p /app/build/syspulse_1.2.0/DEBIAN /app/build/syspulse_1.2.0/usr/bin && cp /app/dist/syspulse /app/build/syspulse_1.2.0/usr/bin/syspulse && chmod 755 /app/build/syspulse_1.2.0/usr/bin/syspulse && printf 'Package: syspulse\nVersion: 1.2.0\nSection: utils\nPriority: optional\nArchitecture: amd64\nMaintainer: DevOps Team <devops@example.com>\nDescription: Lightweight CLI tool for a system health snapshot\n Reads /proc and reports uptime, load average and memory info.\nDepends: libc6 (>= 2.17)\n' > /app/build/syspulse_1.2.0/DEBIAN/control && dpkg-deb --build --root-owner-group /app/build/syspulse_1.2.0 /app/dist/syspulse_1.2.0_amd64.deb"
+          docker run --rm -v "%cd%:/app" -w /app golang:1.21 bash -c "set -e && apt-get update && apt-get install -y dpkg && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o /app/dist/syspulse . && VER=$$(grep -oP 'const Version = \"\K[0-9.]+' main.go) && echo 'Detected version:' $$VER && mkdir -p /app/build/syspulse_$$VER/DEBIAN /app/build/syspulse_$$VER/usr/bin && cp /app/dist/syspulse /app/build/syspulse_$$VER/usr/bin/syspulse && chmod 755 /app/build/syspulse_$$VER/usr/bin/syspulse && printf 'Package: syspulse\nVersion: '$$VER'\nSection: utils\nPriority: optional\nArchitecture: amd64\nMaintainer: DevOps Team <devops@example.com>\nDescription: Lightweight CLI tool for a system health snapshot\n Reads /proc and reports uptime, load average and memory info.\nDepends: libc6 (>= 2.17)\n' > /app/build/syspulse_$$VER/DEBIAN/control && dpkg-deb --build --root-owner-group /app/build/syspulse_$$VER /app/dist/syspulse_$$VER_amd64.deb && echo 'Build OK'"
           dir dist
 
+      # 2. ПУБЛИКАЦИЯ В NEXUS (Секреты скрыты, REST deploy)
       - name: Upload .deb to Nexus (APT deploy)
         shell: cmd
         env:
@@ -30,18 +32,19 @@ jobs:
           NEXUS_USER: ${{ secrets.NEXUS_USER }}
           NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
         run: |
+          for %%f in (dist\*.deb) do set DEB_NAME=%%~nxf
           set URL=http://%NEXUS_HOST%:8081/repository/syspulse/
-          echo Uploading to %URL%
-          curl.exe --fail --show-error --user "%NEXUS_USER%:%NEXUS_PASSWORD%" -H "Content-Type: multipart/form-data" --data-binary "@dist\syspulse_1.2.0_amd64.deb" "%URL%"
+          echo Uploading %DEB_NAME% to %URL%
+          curl.exe --fail --silent --show-error --user "%NEXUS_USER%:%NEXUS_PASSWORD%" -H "Content-Type: multipart/form-data" --data-binary "@dist\%DEB_NAME%" "%URL%"
           echo deployed successfully
 
+      # 3. ВЕРИФИКАЦИЯ (Чистый контейнер Ubuntu, apt install)
       - name: Verify install via apt in Ubuntu container
         shell: cmd
-        env:
-          NEXUS_HOST: ${{ secrets.NEXUS_HOST }}
         run: |
-          docker run --rm --add-host=host.docker.internal:host-gateway -e NEXUS_HOST="%NEXUS_HOST%" ubuntu:22.04 bash -c "apt-get update -y && apt-get install -y --no-install-recommends ca-certificates curl && echo 'deb [trusted=yes] http://host.docker.internal:8081/repository/syspulse/ stable main' > /etc/apt/sources.list.d/syspulse.list && apt-get update && apt-get install -y syspulse && dpkg -s syspulse | grep -E '^(Package|Version|Architecture)' && syspulse --version && syspulse"
+          docker run --rm --add-host=host.docker.internal:host-gateway ubuntu:22.04 bash -c "set -e && apt-get update -y && apt-get install -y --no-install-recommends ca-certificates curl && echo 'deb [trusted=yes] http://host.docker.internal:8081/repository/syspulse/ stable main' > /etc/apt/sources.list.d/syspulse.list && apt-get update && apt-get install -y syspulse && echo '--- package info ---' && dpkg -s syspulse | grep -E '^(Package|Version|Architecture)' && echo '--- run app ---' && syspulse --version && syspulse"
 
+      # 4. АРТЕФАКТ
       - name: Save .deb as artifact
         if: always()
         uses: actions/upload-artifact@v4
