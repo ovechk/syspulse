@@ -28,6 +28,8 @@ jobs:
           NEXUS_USER: ${{ secrets.NEXUS_USER }}
           NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
         run: |
+          echo "Current directory: %cd%"
+          dir dist
           set DEB_NAME=syspulse_1.2.0_amd64.deb
           set DEB=dist\%DEB_NAME%
           set URL=http://%NEXUS_HOST%:8081/repository/syspulse/deb/binary/stable/main/syspulse/binary/amd64/%DEB_NAME%
